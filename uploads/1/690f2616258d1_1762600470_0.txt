@@ -1,0 +1,409 @@
+1. Register a New Farmer
+This procedure simplifies the insertion of a new farmer and ensures default values are set.
+
+DELIMITER $$
+
+CREATE PROCEDURE RegisterFarmer(
+    IN p_first_name VARCHAR(100),
+    IN p_last_name VARCHAR(100),
+    IN p_email VARCHAR(150),
+    IN p_phone_number VARCHAR(15),
+    IN p_address TEXT
+)
+BEGIN
+    INSERT INTO farmers (first_name, last_name, email, phone_number, address)
+    VALUES (p_first_name, p_last_name, p_email, p_phone_number, p_address);
+END $$
+
+DELIMITER ;
+2. Log Seed Image and Trigger Prediction
+Logs a new seed image and returns the inserted image_id, preparing the system for ML predictions.
+
+DELIMITER $$
+
+CREATE PROCEDURE LogSeedImage(
+    IN p_farmer_id INT,
+    IN p_image_url VARCHAR(255),
+    OUT p_image_id INT
+)
+BEGIN
+    INSERT INTO seed_images (farmer_id, image_url)
+    VALUES (p_farmer_id, p_image_url);
+    
+    SET p_image_id = LAST_INSERT_ID();
+END $$
+
+DELIMITER ;
+3. Generate Invoice for Farmer
+Creates an invoice for a farmer based on the total amount and sets the due date.
+
+DELIMITER $$
+
+CREATE PROCEDURE GenerateInvoice(
+    IN p_farmer_id INT,
+    IN p_amount DECIMAL(10, 2),
+    IN p_due_date TIMESTAMP
+)
+BEGIN
+    INSERT INTO invoices (farmer_id, amount, due_date)
+    VALUES (p_farmer_id, p_amount, p_due_date);
+END $$
+
+DELIMITER ;
+4. Activate Farmer's Subscription
+Activates a farmer's subscription by inserting a new subscription record and updating their status.
+
+DELIMITER $$
+
+CREATE PROCEDURE ActivateSubscription(
+    IN p_farmer_id INT,
+    IN p_plan_name VARCHAR(100),
+    IN p_start_date TIMESTAMP,
+    IN p_end_date TIMESTAMP
+)
+BEGIN
+    INSERT INTO subscriptions (farmer_id, plan_name, start_date, end_date, status)
+    VALUES (p_farmer_id, p_plan_name, p_start_date, p_end_date, 'Active');
+    
+    UPDATE farmers
+    SET subscription_status = 'Active'
+    WHERE farmer_id = p_farmer_id;
+END $$
+
+DELIMITER ;
+5. Log Seed Transaction
+Logs a transaction between a farmer and an agency for seed provision.
+
+DELIMITER $$
+
+CREATE PROCEDURE LogSeedTransaction(
+    IN p_farmer_id INT,
+    IN p_agency_id INT,
+    IN p_seed_type VARCHAR(100),
+    IN p_quantity INT
+)
+BEGIN
+    INSERT INTO seed_transactions (farmer_id, agency_id, seed_type, quantity)
+    VALUES (p_farmer_id, p_agency_id, p_seed_type, p_quantity);
+END $$
+
+DELIMITER ;
+6. Get Farmer Subscription Status
+Returns the current subscription status and plan for a farmer.
+
+DELIMITER $$
+
+CREATE PROCEDURE GetSubscriptionStatus(
+    IN p_farmer_id INT,
+    OUT p_status ENUM('Active', 'Inactive', 'Expired'),
+    OUT p_plan_name VARCHAR(100)
+)
+BEGIN
+    SELECT status, plan_name
+    INTO p_status, p_plan_name
+    FROM subscriptions
+    WHERE farmer_id = p_farmer_id
+    ORDER BY start_date DESC
+    LIMIT 1;
+END $$
+
+DELIMITER ;
+7. Generate Seed Test Report
+Logs a seed test report based on ML prediction data.
+
+DELIMITER $$
+
+CREATE PROCEDURE GenerateSeedTestReport(
+    IN p_prediction_id INT,
+    IN p_moisture_content DECIMAL(5, 2),
+    IN p_seed_weight DECIMAL(5, 2),
+    IN p_seed_size VARCHAR(50),
+    IN p_quality_comments TEXT
+)
+BEGIN
+    INSERT INTO seed_test_reports (prediction_id, moisture_content, seed_weight, seed_size, quality_comments)
+    VALUES (p_prediction_id, p_moisture_content, p_seed_weight, p_seed_size, p_quality_comments);
+END $$
+
+DELIMITER ;
+8. Update Subscription Status
+Automatically update subscription statuses based on their end date.
+
+DELIMITER $$
+
+CREATE PROCEDURE UpdateSubscriptionStatus()
+BEGIN
+    UPDATE subscriptions
+    SET status = CASE
+        WHEN end_date < CURRENT_TIMESTAMP THEN 'Expired'
+        ELSE status
+    END;
+END $$
+
+DELIMITER ;
+9. Record Sowing Details
+Records sowing activity for a farmer, including seed type, spacing, and depth.
+
+DELIMITER $$
+
+CREATE PROCEDURE RecordSowing(
+    IN p_farmer_id INT,
+    IN p_seed_type VARCHAR(100),
+    IN p_sowing_method TEXT,
+    IN p_seed_spacing DECIMAL(5, 2),
+    IN p_sowing_depth DECIMAL(5, 2)
+)
+BEGIN
+    INSERT INTO sowing (farmer_id, seed_type, sowing_method, seed_spacing, sowing_depth)
+    VALUES (p_farmer_id, p_seed_type, p_sowing_method, p_seed_spacing, p_sowing_depth);
+END $$
+
+DELIMITER ;
+Would you like additional procedures or an explanation of these?
+
+
+
+
+
+
+
+You said:
+explanation of these
+ChatGPT said:
+Here’s an explanation of each stored procedure, including its purpose, how it works, and its relevance to your schema.
+
+1. RegisterFarmer
+Purpose: To simplify and standardize the process of adding a new farmer to the database.
+
+How It Works:
+
+Takes basic details like first name, last name, email, phone number, and address as inputs.
+Inserts these details into the farmers table, with default values like subscription_status set automatically.
+Business Relevance:
+This procedure ensures that new farmers can be registered efficiently without needing to manually specify default fields like subscription_status.
+
+2. LogSeedImage
+Purpose: To record a new image for a seed, linked to a farmer.
+
+How It Works:
+
+Takes the farmer_id and the URL of the image.
+Inserts this data into the seed_images table and outputs the image_id of the newly inserted row for further use.
+Business Relevance:
+By recording seed images, the system prepares the data for further processing, such as ML-based predictions, creating a seamless workflow.
+
+3. GenerateInvoice
+Purpose: To create an invoice for a farmer.
+
+How It Works:
+
+Takes farmer_id, amount, and due_date as inputs.
+Inserts a new record into the invoices table with the provided information.
+Business Relevance:
+This procedure is critical for billing and payment tracking, ensuring that farmers receive accurate and timely invoices.
+
+4. ActivateSubscription
+Purpose: To activate a subscription for a farmer and update their overall status.
+
+How It Works:
+
+Inserts a new record in the subscriptions table with details like the plan name, start date, and end date.
+Updates the subscription_status of the farmer to Active.
+Business Relevance:
+Automating subscription activation reduces errors and ensures that the farmer's profile reflects their current subscription status.
+
+5. LogSeedTransaction
+Purpose: To record a transaction where seeds are provided to a farmer by an agency.
+
+How It Works:
+
+Inserts details like farmer_id, agency_id, seed_type, and quantity into the seed_transactions table.
+Business Relevance:
+Tracking seed transactions helps maintain accurate records of seed distribution and supports auditing and inventory management.
+
+6. GetSubscriptionStatus
+Purpose: To retrieve the latest subscription status and plan for a farmer.
+
+How It Works:
+
+Queries the subscriptions table for the most recent subscription record based on the start_date.
+Outputs the subscription status and plan_name.
+Business Relevance:
+Provides a quick way to check if a farmer’s subscription is active or expired, enabling informed decision-making or alerts.
+
+7. GenerateSeedTestReport
+Purpose: To log detailed test results of seeds based on ML predictions.
+
+How It Works:
+
+Inserts details like moisture content, seed weight, size, and quality comments into the seed_test_reports table.
+Business Relevance:
+This procedure bridges ML predictions with actionable data, enabling farmers to receive insights about their seeds for better planning.
+
+8. UpdateSubscriptionStatus
+Purpose: To automatically update subscription statuses based on their end dates.
+
+How It Works:
+
+Checks if the end_date has passed for each subscription. If so, updates the status to Expired.
+Business Relevance:
+Ensures that subscription statuses are current without manual intervention, improving system reliability and reducing administrative overhead.
+
+9. RecordSowing
+Purpose: To record the details of a farmer’s sowing activity.
+
+How It Works:
+
+Takes inputs like seed type, spacing, sowing method, and depth.
+Inserts this data into the sowing table for tracking.
+Business Relevance:
+Maintains a log of sowing activities, which is useful for analyzing farming practices, improving yields, and providing tailored recommendations to farmers.
+
+These stored procedures align closely with real-world farming and business operations. They automate critical workflows, reduce the potential for manual errors, and ensure that the system is responsive to both user input and business needs. Let me know if you want me to explain their implementation further or assist with sample calls!
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+Schema Design: Best Practices and Refinements
+A well-designed schema balances normalization, performance, and real-world use cases.
+
+1. Integrity and Constraints
+Primary and Foreign Keys: Already in place, ensuring referential integrity.
+CHECK Constraints:
+Add CHECK constraints for fields like confidence_score (0 <= confidence_score <= 100), moisture_content (0 <= moisture_content <= 100), etc.
+NOT NULL:
+Ensure critical fields (e.g., plan_name, email, amount) are NOT NULL.
+2. Indexing
+Add indexes to fields frequently used in queries:
+Unique Indexes: email in farmers, image_url in seed_images.
+Foreign Keys: Index all FOREIGN KEY columns (farmer_id, image_id, etc.) for faster joins.
+3. ENUM Flexibility
+Replace ENUMs (e.g., predicted_quality, status) with lookup tables if extensibility is needed.
+4. Historical Tracking
+Add soft-delete support using is_deleted BOOLEAN and deleted_at TIMESTAMP.
+Use archived_at columns in critical tables like subscriptions for historical tracking.
+Optimal Queries
+1. Query for Active Farmers
+Retrieve farmers with active subscriptions.
+
+SELECT f.farmer_id, f.first_name, f.last_name, s.plan_name, s.status
+FROM farmers f
+JOIN subscriptions s ON f.farmer_id = s.farmer_id
+WHERE s.status = 'Active'
+  AND s.end_date > CURRENT_TIMESTAMP;
+2. Fetch Recent Transactions by Farmer
+Get seed transactions for a specific farmer in the last 30 days.
+
+SELECT t.transaction_id, t.seed_type, t.quantity, t.transaction_date, a.agency_name
+FROM seed_transactions t
+JOIN agencies a ON t.agency_id = a.agency_id
+WHERE t.farmer_id = ? 
+  AND t.transaction_date >= DATE_SUB(CURRENT_DATE, INTERVAL 30 DAY)
+ORDER BY t.transaction_date DESC;
+3. Invoice Payment Status
+List unpaid invoices due within the next 7 days.
+
+SELECT i.invoice_id, f.first_name, f.last_name, i.amount, i.due_date
+FROM invoices i
+JOIN farmers f ON i.farmer_id = f.farmer_id
+WHERE i.paid_status = 'Unpaid'
+  AND i.due_date BETWEEN CURRENT_DATE AND DATE_ADD(CURRENT_DATE, INTERVAL 7 DAY)
+ORDER BY i.due_date ASC;
+4. Generate Field Preparation Summary
+Summarize field conditions for a farmer.
+
+SELECT preparation_id, field_condition, preparation_date
+FROM field_preparations
+WHERE farmer_id = ?
+ORDER BY preparation_date DESC;
+5. Predictive Analysis
+Retrieve prediction results for a farmer's latest seed images.
+
+SELECT si.image_url, mp.predicted_quality, mp.confidence_score, mp.prediction_date
+FROM seed_images si
+JOIN ml_predictions mp ON si.image_id = mp.image_id
+WHERE si.farmer_id = ?
+ORDER BY mp.prediction_date DESC
+LIMIT 5;
+Well-Organized Operations
+1. Automate Critical Tasks
+Triggers:
+
+Invoice Overdue Trigger: Update paid_status to Expired automatically when the due date passes.
+CREATE TRIGGER update_invoice_status
+AFTER UPDATE ON invoices
+FOR EACH ROW
+BEGIN
+    IF NEW.due_date < CURRENT_TIMESTAMP AND NEW.paid_status = 'Unpaid' THEN
+        UPDATE invoices
+        SET paid_status = 'Expired'
+        WHERE invoice_id = NEW.invoice_id;
+    END IF;
+END;
+Subscription Expiry:
+
+Schedule a nightly job to mark expired subscriptions:
+CREATE EVENT check_subscription_status
+ON SCHEDULE EVERY 1 DAY
+DO
+CALL UpdateSubscriptionStatus();
+2. Regular Reporting
+Create stored procedures to generate reports:
+
+Seed Quality Report:
+
+DELIMITER $$
+CREATE PROCEDURE SeedQualityReport()
+BEGIN
+    SELECT f.first_name, f.last_name, si.image_url, sp.predicted_quality, sp.confidence_score
+    FROM farmers f
+    JOIN seed_images si ON f.farmer_id = si.farmer_id
+    JOIN ml_predictions sp ON si.image_id = sp.image_id
+    WHERE sp.prediction_date >= DATE_SUB(CURRENT_DATE, INTERVAL 30 DAY);
+END $$
+DELIMITER ;
+Subscription Renewal Reminders:
+
+DELIMITER $$
+CREATE PROCEDURE SendRenewalReminders()
+BEGIN
+    SELECT f.email, s.plan_name, s.renewal_date
+    FROM subscriptions s
+    JOIN farmers f ON s.farmer_id = f.farmer_id
+    WHERE s.renewal_date BETWEEN CURRENT_DATE AND DATE_ADD(CURRENT_DATE, INTERVAL 7 DAY);
+END $$
+DELIMITER ;
+Benefits of the Approach
+Accuracy:
+
+Use of constraints, triggers, and enums ensures data integrity.
+Well-defined relationships minimize redundancy.
+Efficiency:
+
+Indexed columns and optimal joins make querying faster.
+Pre-defined procedures automate repetitive tasks.
+Business Relevance:
+
+Reports and reminders address operational needs (e.g., farmer engagement, subscription tracking).
+Predictive analysis links ML outcomes to actionable insights.
+Would you like me to provide additional optimizations, such as materialized views or advanced indexing strategies?
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
